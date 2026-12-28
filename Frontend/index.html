@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>RankRush | Student Registry &amp; Class Leaderboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;700&amp;display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header>
+      <div class="topbar">
+        <a href="#" class="brand"
+          ><svg width="38" height="42" viewBox="0 0 38 42" aria-hidden="true">
+            <path
+              stroke="black"
+              stroke-width="3"
+              fill="#ffeb3b"
+              d="M15 2H34L24 16H35L6 40L13 23H3Z"
+            /></svg
+          ><span
+            >RankRush<span class="tagline"
+              >Student Registry · FastAPI</span
+            ></span
+          ></a
+        >
+        <div class="topbar-actions">
+          <button
+            id="themeToggle"
+            type="button"
+            aria-label="Dark mode"
+            aria-pressed="false"
+            title="Switch to dark mode"
+          >
+            <!-- The button has one accessible name. CSS shows the icon for the next action. -->
+            <svg width="23" height="23" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <path class="moon" d="M21 14A9.4 9.4 0 0 1 10 3a9.4 9.4 0 1 0 11 11Z" />
+              <g class="sun">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3" />
+              </g>
+            </svg>
+          </button>
+          <button
+            class="status"
+            id="statusBtn"
+            title="Change server address"
+            aria-labelledby="statusText statusBtn"
+            aria-label="Change server address"
+          >
+            <span class="dot" aria-hidden="true"></span
+            ><span id="statusText">Connecting</span>
+          </button>
+          <button class="btn battle" id="battleBtn">
+            <svg
+              width="20"
+              height="20"
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+            >
+              <path
+                d="M3 3h4l13 15-2 2L3 7zM14 20l6-6M19 19l3 3M14 8l4-5h3v4l-4 4M9 14l-6 7M4 14l6 6"
+              /></svg
+            >Head to head
+          </button>
+          <button class="btn primary" id="addBtn">
+            <span aria-hidden="true">+</span> Add student
+          </button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <section class="arena" aria-labelledby="arenaTitle">
+        <div class="intro">
+          <h1 id="arenaTitle">Hall of<br /><span>Fame!</span></h1>
+          <p id="summary" aria-live="polite">Loading scores…</p>
+        </div>
+        <!-- renderArena() builds the top three from the selected course. -->
+        <div id="podium"></div>
+      </section>
+      <section aria-label="Student rankings">
+        <div class="toolbar">
+          <h2>
+            <svg
+              width="32"
+              height="32"
+              viewBox="0 0 32 32"
+              aria-hidden="true"
+              stroke="black"
+              stroke-width="3"
+            >
+              <path
+                fill="#ffeb3b"
+                d="M8 19H2V29H8M23 15H30V29H23M10 29V8H22V29Z"
+              />
+              <path d="M12 2h8" /></svg
+            >Class leaderboard
+          </h2>
+          <label class="search"
+            ><span class="sr-only">Search by student name or ID</span>
+            <svg
+              width="19"
+              height="19"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="black"
+              stroke-width="2.5"
+              aria-hidden="true"
+            >
+              <circle cx="8" cy="8" r="6" />
+              <path d="M13 13l6 6" />
+            </svg>
+            <input
+              id="findId"
+              type="search"
+              placeholder="Name or student ID"
+              autocomplete="off"
+            />
+          </label>
+          <select id="course" aria-label="Course">
+            <option value="">All courses</option>
+          </select>
+          <select id="sortBy" aria-label="Sort leaderboard">
+            <option value="high">Top scores</option>
+            <option value="low">Low scores</option>
+            <option value="name">Name A–Z</option>
+            <option value="id">Student ID</option>
+            <option value="age">Youngest</option>
+            <option value="old">Oldest</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <div class="line headings" aria-hidden="true">
+            <span>Rank</span><span>Student</span><span>Course</span
+            ><span>Score</span><span>Grade</span><span></span>
+          </div>
+          <!-- renderList() replaces these rows when search, sorting or pagination changes. -->
+          <div id="rows"></div>
+          <div class="empty" id="empty" hidden>
+            <h3 id="emptyTitle"></h3>
+            <p id="emptyText"></p>
+            <button class="btn" id="emptyBtn"></button>
+          </div>
+        </div>
+        <nav class="pager" aria-label="Pages">
+          <p id="range" aria-live="polite"></p>
+          <div>
+            <select id="limit" aria-label="Students per page">
+              <option value="5">5 per page</option>
+              <option value="10" selected>10 per page</option>
+              <option value="25">25 per page</option>
+              <option value="50">50 per page</option>
+              <option value="100">100 per page</option>
+            </select>
+            <button class="btn" id="prevBtn">Previous</button
+            ><button class="btn" id="nextBtn">Next</button>
+          </div>
+        </nav>
+        <a id="switchMode" href="?demo">Try with sample students</a>
+      </section>
+    </main>
+    <dialog id="battleDialog" class="modal" aria-labelledby="battleTitle">
+      <div class="dialog-head">
+        <h2 id="battleTitle">Head to head</h2>
+        <button class="btn ghost" data-close>Close</button>
+      </div>
+      <div class="pair">
+        <label>Student 1<select id="left"></select></label
+        ><label>Student 2<select id="right"></select></label>
+      </div>
+      <div id="duel" aria-live="polite"></div>
+      <button class="btn primary" id="shuffle">Random pair</button>
+    </dialog>
+    <dialog id="formDialog" class="drawer" aria-labelledby="formTitle">
+      <!-- Add and edit share a form. JavaScript displays field errors in each small element. -->
+      <form id="studentForm" novalidate>
+        <div class="dialog-head">
+          <h2 id="formTitle">Add student</h2>
+          <button type="button" class="btn ghost" data-close>Close</button>
+        </div>
+        <p class="form-error" id="formError" role="alert" hidden></p>
+        <div class="fields">
+          <label
+            >Student ID<input
+              name="id"
+              placeholder="S001"
+              autocomplete="off" /><small></small
+          ></label>
+          <label
+            >Full name<input
+              name="name"
+              maxlength="50"
+              autocomplete="off" /><small></small
+          ></label>
+          <label
+            >Email<input
+              name="email"
+              type="email"
+              autocomplete="off" /><small></small
+          ></label>
+          <label
+            >Course<input
+              name="course"
+              maxlength="50"
+              list="courseList"
+              autocomplete="off" /><small></small
+          ></label>
+          <div class="pair">
+            <label
+              >Age<input
+                name="age"
+                type="number"
+                min="1"
+                max="100"
+                inputmode="numeric" /><small></small
+            ></label>
+            <label
+              >Marks<input
+                name="marks"
+                type="number"
+                min="0"
+                max="100"
+                inputmode="numeric" /><small></small
+            ></label>
+          </div>
+          <p class="preview">Grade <strong id="gradePreview">–</strong></p>
+        </div>
+        <datalist id="courseList"></datalist>
+        <div class="dialog-foot">
+          <button type="button" class="btn ghost" data-close>Cancel</button>
+          <button type="submit" class="btn primary" id="saveBtn">
+            Add student
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="viewDialog" class="drawer" aria-labelledby="viewName">
+      <div class="dialog-head">
+        <h2 id="viewName"></h2>
+        <button type="button" class="btn ghost" data-close>Close</button>
+      </div>
+      <div id="portrait"></div>
+      <div class="score">
+        <strong id="viewMarks"></strong><span>out of 100</span
+        ><em id="viewGrade" class="grade"></em>
+      </div>
+      <dl id="viewList"></dl>
+      <div class="dialog-foot">
+        <button type="button" class="btn danger" id="viewDelete">Delete</button>
+        <button type="button" class="btn primary" id="viewEdit">Edit</button>
+      </div>
+    </dialog>
+
+    <dialog id="deleteDialog" class="modal" aria-labelledby="deleteTitle">
+      <h2 id="deleteTitle">Delete this student?</h2>
+      <p id="deleteText"></p>
+      <div class="dialog-foot">
+        <button type="button" class="btn ghost" data-close>Keep student</button>
+        <button type="button" class="btn danger solid" id="confirmDelete">
+          Delete student
+        </button>
+      </div>
+    </dialog>
+
+    <dialog id="serverDialog" class="modal" aria-labelledby="serverTitle">
+      <form id="serverForm">
+        <h2 id="serverTitle">Server address</h2>
+        <label
+          >Where your FastAPI app is running<input
+            id="apiUrl"
+            type="url"
+            required
+        /></label>
+        <div class="dialog-foot">
+          <button type="button" class="btn ghost" data-close>Cancel</button>
+          <button type="submit" class="btn primary">Connect</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="toasts" aria-live="polite"></div>
+    <!-- The DOM is ready here, so app.js can attach listeners immediately. -->
+    <script src="app.js"></script>
+  </body>
+</html>

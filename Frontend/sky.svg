@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 320" preserveAspectRatio="none">
+<defs>
+<path id="cloud" fill="white" stroke="black" stroke-width="3" d="M0 40V26H13V16H28V5H56V15H69V25H90V40Z"/>
+<path id="star" fill="#ffeb3b" stroke="black" stroke-width="3" d="M0 -18L5 -5L17 0L5 5L0 18L-5 5L-17 0L-5 -5Z"/>
+</defs>
+<use href="#cloud" x="458" y="26"/><use href="#cloud" x="962" y="54"/><use href="#cloud" x="-42" y="212"/>
+<use href="#star" x="399" y="166"/><use href="#star" x="666" y="62"/><use href="#star" x="877" y="113"/><use href="#star" x="1090" y="197"/>
+<path fill="#fff" d="M550 95h6v10h10v6h-10v10h-6v-10h-10v-6h10zM850 35h5v7h7v5h-7v7h-5v-7h-7v-5h7zM435 213h6v10h10v6h-10v10h-6v-10h-10v-6h10z"/>
+<path stroke="black" stroke-width="3" fill="#84f9bc" d="M-5 284H26V270H52V288H76V305H354V286H396V264H426V275H458V248H536V312H1000V282H1036V254H1065V237H1100V250H1130V330H-5Z"/>
+</svg>
