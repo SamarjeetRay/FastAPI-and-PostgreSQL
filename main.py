@@ -1,5 +1,7 @@
 # Part 1: Load DATABASE_URL from the .env file
+import logging
 import os
+from threading import Lock
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -8,11 +10,16 @@ DATABASE_URL = os.getenv("DATABASE_URL")
 
 
 # Part 2: Create the engine (connection to PostgreSQL)
-from sqlalchemy import create_engine, text, Column, String, Integer
-engine = create_engine(DATABASE_URL)
-with engine.connect() as conn:
-    version = conn.execute(text("SELECT version()")).scalar()
-    print(f"Connected to {version.split(",")[0]}")
+from sqlalchemy import create_engine, select, Column, String, Integer
+from sqlalchemy.exc import InterfaceError, OperationalError, TimeoutError as PoolTimeout
+
+# Open connections on demand. Check for stale connections after an idle period.
+engine = create_engine(
+    DATABASE_URL,
+    pool_pre_ping=True,
+    pool_timeout=8,
+    connect_args={"connect_timeout": 8},
+)
 
 
 
@@ -35,9 +42,25 @@ class StudentDB(Base):
     email   = Column(String, unique=True, nullable=False)  
 
 
-#bind=engine -> every session travels to this road
-Base.metadata.create_all(bind=engine)
-print("Table ready...")
+# Let FastAPI start even when PostgreSQL is still waking up. Only one request
+# sets up a fresh database. If it fails, the next request can try again.
+_schema_lock = Lock()
+_schema_ready = False
+
+
+def ensure_student_table():
+    global _schema_ready
+    if _schema_ready:
+        return
+    if not _schema_lock.acquire(timeout=8):
+        raise PoolTimeout("Waiting for the first database connection")
+    try:
+        # Another request may have finished setup while we waited.
+        if not _schema_ready:
+            Base.metadata.create_all(bind=engine)
+            _schema_ready = True
+    finally:
+        _schema_lock.release()
 
 
 
@@ -100,16 +123,18 @@ class StudentResponse(StudentCreate):
 
 
 # Part 7: get_db() - one session per request
-#Opens a session, gives it to the endpoint, always closes it, replaces load_data/save_data
-
-# Opens a session, pauses at yield while the endpoint doest its work and once the endpoint completed it's work the session will be closed.
 def get_db():
-    db = SessionLocal()
     try:
-        yield db
-
-    finally:
-        db.close()
+        ensure_student_table()
+        with SessionLocal() as db:
+            yield db
+    except (OperationalError, InterfaceError, PoolTimeout) as exc:
+        logging.warning("PostgreSQL unavailable (%s)", type(exc).__name__)
+        raise HTTPException(
+            status_code=503,
+            detail="The student database is temporarily unavailable. Please try again.",
+            headers={"Retry-After": "3"},
+        ) from None
 
 
 
@@ -125,6 +150,18 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# The root checks the API process. Health also checks access to the student table.
+@app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
+def root():
+    return {"service": "RankRush API", "docs": "/docs", "health": "/health"}
+
+
+@app.api_route("/health", methods=["GET", "HEAD"], include_in_schema=False)
+def health(db: Session = Depends(get_db)):
+    db.execute(select(1).select_from(StudentDB).limit(1))
+    return {"status": "ok"}
+
 
 # Part 9: GET one student
 #Depends(get_db) means: "Before running this endpoint, run the get_db() function and give me what it returns."

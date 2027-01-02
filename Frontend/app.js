@@ -62,12 +62,51 @@ class ApiError extends Error {
   }
 }
 
+// Stop waiting immediately if the original request times out.
+function waitForRetry(delay, signal) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(finish, delay);
+    signal.addEventListener("abort", finish, { once: true });
+    function finish() {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", finish);
+      resolve();
+    }
+  });
+}
+
+// A sleeping Render instance can return a gateway page before FastAPI starts.
+// Only retry reads. A write might have succeeded even if its response was lost.
+async function fetchFromApi(api, path, options) {
+  const url = api + path;
+  if (options.method !== "GET" || api !== DEFAULT_API) return fetch(url, options);
+
+  // All attempts share the original timeout. A missing CORS header on a 502
+  // makes the browser report a network error instead of an HTTP status.
+  for (const delay of [3000, 6000, 9000, 12000, 15000, 15000]) {
+    try {
+      const response = await fetch(url, options);
+      const loadingPage =
+        response.ok && response.headers.get("content-type")?.includes("text/html");
+      if (!loadingPage && ![502, 503, 504].includes(response.status)) return response;
+    } catch (error) {
+      if (options.signal.aborted || navigator.onLine === false) throw error;
+    }
+    await waitForRetry(delay, options.signal);
+    options.signal.throwIfAborted();
+    if (api !== state.api) throw new Error("Server changed");
+  }
+  return fetch(url, options);
+}
+
 async function request(path, method = "GET", body = null) {
   // Both modes share the same UI. Demo writes stay in memory.
   if (demo) return sampleRequest(path, method, body);
 
+  const api = state.api;
   const options = {
     method,
+    cache: "no-store",
     signal: AbortSignal.timeout(70000), // Allow time for a sleeping host to wake.
   };
   if (body) {
@@ -77,18 +116,21 @@ async function request(path, method = "GET", body = null) {
 
   let response;
   try {
-    response = await fetch(state.api + path, options);
+    response = await fetchFromApi(api, path, options);
   } catch {
-    setStatus(false);
+    if (api === state.api) setStatus(false);
     throw new ApiError(
-      `Can't reach ${state.api}. Check that the server is running.`,
+      `Can't reach ${api}. Check that the server is running.`,
       0,
     );
   }
-  setStatus(response.status < 500);
 
   // fetch resolves even for HTTP errors. A gateway error can also return HTML.
   const data = await response.json().catch(() => null);
+  if (api === state.api) setStatus(response.status < 500 && data !== null);
+  if (response.ok && data === null) {
+    throw new ApiError("The server is still starting. Please try again.", 503);
+  }
   if (response.ok) return data;
 
   const detail = data?.detail;

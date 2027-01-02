@@ -81,3 +81,10 @@ In demo mode, `request()` uses in-memory records. In live mode, it calls [FastAP
 | DELETE | `/DeleteStudent/{student_id}` | Delete a record                                      |
 
 Explore the endpoints in [local Swagger UI](http://127.0.0.1:8000/docs).
+
+## Checking the hosted API
+
+The first request after an idle period can take about a minute. The registry retries reads while the hosted API wakes up. It sends each create, update or delete request only once.
+
+- [API status](https://fastapi-and-postgresql-uecm.onrender.com/) checks whether FastAPI is running.
+- [Database health](https://fastapi-and-postgresql-uecm.onrender.com/health) checks access to the student table without returning any records. A temporary connection failure returns HTTP 503 with a `Retry-After` header.
